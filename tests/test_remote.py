@@ -180,7 +180,7 @@ class RemoteTests(unittest.TestCase):
         documents=RemoteDocuments(self.service)
         real_client=httpx.AsyncClient
         seen=[]
-        host='oaismntprindiasocentral.blob.core.windows.net'
+        host='oaisdmntprindiasocentral.blob.core.windows.net'
         def download(request):
             seen.append(request.url.host)
             return httpx.Response(200,content=pdf.read_bytes())
@@ -190,7 +190,8 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(result['pages'],1)
         self.assertEqual(Path(documents.path(result['document_id'])).read_bytes(),pdf.read_bytes())
         self.assertNotIn('sig',json.dumps(result))
-        for url in ['https://other.blob.core.windows.net/x',
+        for url in ['https://oaismntprindiasocentral.blob.core.windows.net/x',
+                    'https://other.blob.core.windows.net/x',
                     'https://'+host+'.evil.example/x',
                     'http://'+host+'/x',
                     'https://user@'+host+'/x',

@@ -149,4 +149,4 @@ Then call `get_printer_status` (default queue) or supply `printer_id` from `list
 
 Rejected URL errors distinguish unsupported schemes from unsupported hosts. They expose no signed path or query. Only the existing exact HTTPS file hosts are accepted; supporting a new delivery hostname requires checking the actual host first.
 
-The observed ChatGPT delivery host `oaismntprindiasocentral.blob.core.windows.net` is supported as an exact hostname alongside `files.oaiusercontent.com` and `files.openai.com`. Other Azure Blob accounts are not implicitly trusted. HTTPS, port, credential, redirect, download-size and PDF-content checks remain in effect. This validation runs on the Mac; restart its worker after changes.
+The observed ChatGPT delivery host `oaisdmntprindiasocentral.blob.core.windows.net` is supported as an exact hostname alongside `files.oaiusercontent.com` and `files.openai.com`. Other Azure Blob accounts are not implicitly trusted. HTTPS, port, credential, redirect, download-size and PDF-content checks remain in effect. This validation runs on the Mac; restart its worker after changes.

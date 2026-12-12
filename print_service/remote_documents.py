@@ -11,7 +11,7 @@ from .errors import PrintError
 ALLOWED_DOWNLOAD_HOSTS = frozenset({
     'files.oaiusercontent.com',
     'files.openai.com',
-    'oaismntprindiasocentral.blob.core.windows.net',
+    'oaisdmntprindiasocentral.blob.core.windows.net',
 })
 
 
