@@ -142,6 +142,18 @@ class PollingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code,200)
         self.assertIsNone(await self.oauth.load_access_token(token))
 
+    async def test_connection_and_queue_status_through_relay(self):
+        token=await self.login()
+        connection=await self.tool(token,'test_connection',{})
+        self.assertTrue(connection['structuredContent']['connected'])
+        self.assertFalse(connection['structuredContent']['printer_checked'])
+        status=await self.tool(token,'get_printer_status',{})
+        self.assertEqual(status['structuredContent']['printer_id'],'FakePrinter')
+        self.assertEqual(status['structuredContent']['state'],'idle')
+        self.assertFalse(status['structuredContent']['physical_connection_verified'])
+        self.assertFalse((self.root/'fake-submissions.log').exists())
+        self.assertEqual(list((self.root/'spool').iterdir()),[])
+
     async def test_worker_auth_host_and_endpoint_restrictions(self):
         self.assertEqual((await self.browser.post('/worker/poll')).status_code,401)
         self.assertEqual((await self.browser.post('/worker/results',json={})).status_code,401)

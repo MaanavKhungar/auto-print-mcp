@@ -30,6 +30,18 @@ class PrintService:
     def list_printers(self):
         return self.adapter.list_printers()
 
+    def get_printer_status(self, printer_id=None):
+        printers=self.list_printers()
+        if not printers:
+            raise PrintError("no_printers", "No printer queues are configured.")
+        selected=next((p for p in printers if p.printer_id == printer_id),None) if printer_id is not None else next((p for p in printers if p.is_default),None)
+        if selected is None:
+            if printer_id is None:
+                raise PrintError("printer_required", "No default printer is set; provide printer_id.")
+            raise PrintError("printer_not_found", "The requested printer queue is not configured.")
+        return {**selected.to_dict(), "source": "os_print_queue", "physical_connection_verified": False,
+                "note": "Queue status does not confirm printer power, USB connectivity, paper or toner."}
+
     def _validate_pdf(self, document_path):
         try:
             path = Path(document_path).expanduser().resolve(strict=True)

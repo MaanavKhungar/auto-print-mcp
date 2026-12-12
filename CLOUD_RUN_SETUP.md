@@ -134,3 +134,9 @@ Password rotation: run `remote_server init`, then restart the worker. Revoke cli
 Tests use fake printer adapters and temporary data, including OAuth through the actual relay/worker path, isolated cookies, PDF delivery, duplicate printing requests, result loss, mailbox expiry, capacity, worker credentials and process locking. No physical print is submitted. Docker/cloud deployment and real-client testing are separate checks.
 
 Repository: https://github.com/MaanavKhungar/auto-print-mcp. Review `git status --short --ignored` before committing; do not force-add data, artifacts, .env or virtual environments. Copy `mcp.example.json` to the ignored `mcp.json` and customize absolute paths when using a local stdio client.
+
+## Read-only connection checks
+
+After connecting your MCP client, ask it to call `test_connection`. Success confirms that this particular request reached the Mac through authentication and the polling relay. The response reports the service version and whether the worker is read-only; it does not access the printer.
+
+Then call `get_printer_status` (default queue) or supply `printer_id` from `list_printers`. This reads the OS queue state and explicitly reports `physical_connection_verified: false`. An idle queue does not establish USB connection, printer power or consumable levels. Both tools work in read-only mode and never reserve/submit print jobs. If the Mac cannot be reached, the relay returns its HTTP unavailable/timeout error; an unreachable tool cannot return a successful diagnostic. Restart the worker and refresh the client's tool list after updating.

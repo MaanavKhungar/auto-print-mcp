@@ -35,10 +35,21 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_discovery_validation_and_read_only_enforcement(self):
         async with self.session(read_only=True) as client:
             tools = (await client.list_tools()).tools
-            self.assertEqual({t.name for t in tools}, {"list_printers", "validate_pdf", "print_pdf", "list_print_jobs", "get_print_job", "cancel_print_job"})
+            self.assertEqual({t.name for t in tools}, {"test_connection", "get_printer_status", "list_printers", "validate_pdf", "print_pdf", "list_print_jobs", "get_print_job", "cancel_print_job"})
             print_tool = next(t for t in tools if t.name == "print_pdf")
             self.assertIn("request_id", print_tool.inputSchema["required"])
             self.assertTrue(print_tool.annotations.destructiveHint)
+            connection = await client.call_tool("test_connection", {})
+            self.assertTrue(connection.structuredContent["connected"])
+            self.assertFalse(connection.structuredContent["printing_enabled"])
+            self.assertFalse(connection.structuredContent["printer_checked"])
+            status = await client.call_tool("get_printer_status", {})
+            self.assertEqual(status.structuredContent["printer_id"], "FakePrinter")
+            self.assertEqual(status.structuredContent["state"], "idle")
+            self.assertFalse(status.structuredContent["physical_connection_verified"])
+            missing = await client.call_tool("get_printer_status", {"printer_id":"missing"})
+            self.assertTrue(missing.isError)
+            self.assertEqual(missing.structuredContent["error"]["code"], "printer_not_found")
             printers = await client.call_tool("list_printers", {})
             self.assertFalse(printers.isError)
             self.assertEqual(printers.structuredContent["items"][0]["printer_id"], "FakePrinter")

@@ -1,6 +1,8 @@
 """Local stdio MCP server. No HTTP listener or startup print actions."""
 import argparse
 import json
+from datetime import datetime, timezone
+from importlib.metadata import version
 import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -18,7 +20,7 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
             if write_action and read_only:
                 raise PrintError("read_only_mode", "This server is read-only; printing and cancellation are disabled.")
             value = await anyio.to_thread.run_sync(lambda: fn(*args, **kwargs))
-            payload = {"items": [item.to_dict() for item in value]} if isinstance(value, list) else value.to_dict()
+            payload = {"items": [item.to_dict() for item in value]} if isinstance(value, list) else (value if isinstance(value, dict) else value.to_dict())
             if remote_documents is not None:
                 for item in payload.get("items", [payload]):
                     item.pop("document_path", None)
@@ -26,6 +28,19 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
         except PrintError as exc:
             payload, error = {"error": exc.to_dict()}, True
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))], structuredContent=payload, isError=error)
+
+    @server.tool(annotations=read)
+    async def test_connection() -> CallToolResult:
+        """Verify this call reached the Mac MCP service. Never prints or accesses the printer. Success through a remote connection also verifies that request's relay and authentication path."""
+        payload={"connected": True, "service": "MCP Printer", "version": version("mcp-printer-service"),
+                 "checked_at": datetime.now(timezone.utc).isoformat(), "read_only": read_only,
+                 "printing_enabled": not read_only, "printer_checked": False}
+        return CallToolResult(content=[TextContent(type="text",text=json.dumps(payload))],structuredContent=payload)
+
+    @server.tool(annotations=read)
+    async def get_printer_status(printer_id: str | None = None) -> CallToolResult:
+        """Read the selected/default OS printer queue without printing. Queue state does not prove physical USB connectivity, power, paper or toner."""
+        return await call(service.get_printer_status, printer_id)
 
     @server.tool(annotations=read)
     async def list_printers() -> CallToolResult:
