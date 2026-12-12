@@ -1,0 +1,13 @@
+from pathlib import Path
+from typing import Protocol
+from ..models import PrinterInfo, PrintSubmission
+
+
+class PrinterAdapter(Protocol):
+    def list_printers(self) -> list[PrinterInfo]: ...
+
+    def submit_pdf(self, printer_id: str, path: Path) -> PrintSubmission: ...
+
+    def get_job_status(self, printer_id: str, native_job_id: str) -> dict: ...
+
+    def cancel_job(self, native_job_id: str) -> None: ...

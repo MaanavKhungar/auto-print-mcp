@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mcp-printer": {
+      "command": "/absolute/path/to/auto-print-mcp/.venv/bin/python",
+      "args": [
+        "-m",
+        "print_service.mcp_server",
+        "--data-dir",
+        "/absolute/path/to/auto-print-mcp/data"
+      ]
+    }
+  }
+}

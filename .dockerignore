@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!pyproject.toml
+!requirements-cloud.lock.txt
+!print_service/
+!print_service/**
+**/__pycache__
+**/*.pyc

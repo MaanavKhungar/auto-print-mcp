@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-printer-service"
+version = "0.3.0"
+description = "A shared Python PDF print service with a macOS adapter"
+requires-python = ">=3.10"
+dependencies = ["pypdf>=5,<7", "mcp>=1.30,<2", "httpx>=0.28,<1", "uvicorn>=0.35,<1"]
+
+[project.scripts]
+printer = "print_service.cli:main"
+printer-mcp = "print_service.mcp_server:main"
+printer-mcp-http = "print_service.remote_server:main"
+printer-cloud-relay = "print_service.cloud_relay:main"
+printer-worker = "print_service.mac_worker:main"
+
+[tool.setuptools.packages.find]
+include = ["print_service*"]

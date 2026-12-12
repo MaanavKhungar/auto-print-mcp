@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.DS_Store
+
+data/
+
+.env
+.env.*
+!.env.example
+*.log
+artifacts/
+
+# Machine-specific MCP client configuration
+mcp.json

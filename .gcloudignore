@@ -1,0 +1,13 @@
+.git
+.venv
+data
+artifacts
+tests
+*.egg-info
+**/__pycache__
+.DS_Store
+.env
+.env.*
+*.pdf
+*.dmg
+*.pkg
