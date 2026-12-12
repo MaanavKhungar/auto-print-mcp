@@ -9,7 +9,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 from mcp.server.auth.provider import AccessToken, AuthorizationCode, RefreshToken, AuthorizeError, TokenError
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
-from starlette.responses import HTMLResponse, Response, RedirectResponse
+from starlette.responses import HTMLResponse, Response
 from starlette.routing import Route
 
 
@@ -112,10 +112,18 @@ class PrinterOAuth:
                 self.put(code,'code',{**data,'family':family,'credential':self.password_hash},120,db)
             target=data['redirect_uri']
             target += ('&' if '?' in target else '?') + urlencode({'code':code, **({'state':data['state']} if data.get('state') is not None else {})})
-            # Permit only this pre-registered callback for the browser form redirect.
-            cb=urlsplit(data['redirect_uri'])
-            headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace("form-action 'self'", "form-action 'self' " + cb.scheme+'://'+cb.netloc)
-            response=RedirectResponse(target,303,headers=headers)
+            # Finish the same-origin POST before navigating. Browsers may enforce
+            # the original form-action policy over the entire HTTP redirect chain.
+            # A new document's nonce-authorized navigation avoids that chain.
+            navigation_nonce=secrets.token_urlsafe(24)
+            headers['Referrer-Policy']='no-referrer'
+            headers['Content-Security-Policy']=("default-src 'none'; script-src 'nonce-" + navigation_nonce
+                + "'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+            callback_json=json.dumps(target).replace('<','\\u003c')
+            response=HTMLResponse('<!doctype html><html><head><meta charset="utf-8"><title>Connecting MCP Printer</title></head>'
+                '<body><h1>Signed in</h1><p>Connecting your MCP client…</p><p><a rel="noreferrer" href="'
+                + html.escape(target,quote=True) + '">Continue to your client</a></p><script nonce="'
+                + navigation_nonce + '">window.location.replace(' + callback_json + ');</script></body></html>',headers=headers)
             response.delete_cookie(cookie,secure=True,httponly=True,samesite='lax')
             return response
         nonce=secrets.token_urlsafe(32)

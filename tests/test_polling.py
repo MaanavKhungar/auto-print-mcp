@@ -100,8 +100,8 @@ class PollingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page.status_code,200,page.text)
         csrf=re.search(r'name="csrf" value="([^"]+)"',page.text)[1]
         response=await self.browser.post(location,data={'csrf':csrf,'password':self.password},headers={'Origin':self.origin})
-        self.assertEqual(response.status_code,303,response.text)
-        callback=parse_qs(urlsplit(response.headers['location']).query)
+        self.assertEqual(response.status_code,200,response.text)
+        callback=parse_qs(urlsplit(json.loads(re.search(r'window\.location\.replace\((.*?)\);',response.text)[1])).query)
         self.assertEqual(callback['state'],['test-state'])
         response=await self.browser.post('/token',data={'grant_type':'authorization_code','code':callback['code'][0],
             'code_verifier':verifier,'client_id':'test-client','redirect_uri':'https://client.example.com/callback','resource':self.origin+'/mcp'})

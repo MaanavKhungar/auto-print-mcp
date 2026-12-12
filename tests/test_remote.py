@@ -63,8 +63,14 @@ class RemoteTests(unittest.TestCase):
             self.assertEqual(metadata.json()['resource'],self.oauth.resource)
             self.assertEqual(client.get('/.well-known/oauth-authorization-server').json()['token_endpoint_auth_methods_supported'],['none'])
             response=self.authorize(client)
-            self.assertEqual(response.status_code,303,response.text)
-            query=parse_qs(urlsplit(response.headers['location']).query)
+            self.assertEqual(response.status_code,200,response.text)
+            nonce=re.search(r'<script nonce="([^"]+)"',response.text)[1]
+            self.assertIn("script-src 'nonce-"+nonce+"'",response.headers['content-security-policy'])
+            self.assertIn("form-action 'none'",response.headers['content-security-policy'])
+            self.assertEqual(response.headers['referrer-policy'],'no-referrer')
+            self.assertIn('Continue to your client',response.text)
+            self.assertNotIn('<form',response.text)
+            query=parse_qs(urlsplit(json.loads(re.search(r'window\.location\.replace\((.*?)\);',response.text)[1])).query)
             self.assertEqual(query['state'],['state-test'])
             code=query['code'][0]
             token=self.token(client,code)
@@ -96,7 +102,7 @@ class RemoteTests(unittest.TestCase):
             return real_client(transport=httpx.MockTransport(lambda r:httpx.Response(200,content=pdf.read_bytes())),**kwargs)
         with TestClient(self.app,base_url=self.oauth.origin) as client:
             response=self.authorize(client)
-            code=parse_qs(urlsplit(response.headers['location']).query)['code'][0]
+            code=parse_qs(urlsplit(json.loads(re.search(r'window\.location\.replace\((.*?)\);',response.text)[1])).query)['code'][0]
             token=self.token(client,code).json()
             headers={'Authorization':'Bearer '+token['access_token'],'Accept':'application/json, text/event-stream'}
             def call(name,arguments):
@@ -123,7 +129,7 @@ class RemoteTests(unittest.TestCase):
             bad=client.get('/authorize',params={'response_type':'code','client_id':'test-client','redirect_uri':'https://evil.example/callback','scope':'printer','code_challenge':'a'*43,'code_challenge_method':'S256','resource':self.oauth.resource},follow_redirects=False)
             self.assertEqual(bad.status_code,400)
             response=self.authorize(client)
-            code=parse_qs(urlsplit(response.headers['location']).query)['code'][0]
+            code=parse_qs(urlsplit(json.loads(re.search(r'window\.location\.replace\((.*?)\);',response.text)[1])).query)['code'][0]
             self.assertEqual(self.token(client,code,verifier='wrong').status_code,400)
             self.assertIsNone(asyncio.run(self.oauth.load_access_token('bad-token')))
             self.assertEqual(client.post('/oauth/login?request=bad',data={}).status_code,400)
