@@ -174,6 +174,30 @@ class RemoteTests(unittest.TestCase):
             self.assertNotIn('private.pdf',message)
             self.assertNotIn('do-not-expose',message)
 
+    def test_observed_azure_delivery_host_and_exact_host_boundary(self):
+        pdf=self.root/'azure-source.pdf'
+        writer=PdfWriter();writer.add_blank_page(width=100,height=100);writer.write(pdf)
+        documents=RemoteDocuments(self.service)
+        real_client=httpx.AsyncClient
+        seen=[]
+        host='oaismntprindiasocentral.blob.core.windows.net'
+        def download(request):
+            seen.append(request.url.host)
+            return httpx.Response(200,content=pdf.read_bytes())
+        with patch('print_service.remote_documents.httpx.AsyncClient',lambda **kwargs:real_client(transport=httpx.MockTransport(download),**kwargs)):
+            result=asyncio.run(documents.receive('https://'+host+'/container/file.pdf?sig=private'))
+        self.assertEqual(seen,[host])
+        self.assertEqual(result['pages'],1)
+        self.assertEqual(Path(documents.path(result['document_id'])).read_bytes(),pdf.read_bytes())
+        self.assertNotIn('sig',json.dumps(result))
+        for url in ['https://other.blob.core.windows.net/x',
+                    'https://'+host+'.evil.example/x',
+                    'http://'+host+'/x',
+                    'https://user@'+host+'/x',
+                    'https://'+host+':8443/x']:
+            with self.assertRaises(PrintError): asyncio.run(documents.receive(url))
+        self.assertFalse((self.root/'fake-submissions.log').exists())
+
     def test_pdf_delivery_validation_and_document_ids(self):
         pdf=self.root/'source.pdf'
         writer=PdfWriter();writer.add_blank_page(width=100,height=100);writer.write(pdf)

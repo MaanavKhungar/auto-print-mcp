@@ -8,6 +8,13 @@ import httpx
 from .errors import PrintError
 
 
+ALLOWED_DOWNLOAD_HOSTS = frozenset({
+    'files.oaiusercontent.com',
+    'files.openai.com',
+    'oaismntprindiasocentral.blob.core.windows.net',
+})
+
+
 class RemoteDocuments:
     def __init__(self,service):
         self.service=service
@@ -34,10 +41,10 @@ class RemoteDocuments:
             raise PrintError('invalid_download_url', f"Received {scheme or 'a missing'} URL scheme. ChatGPT must supply a temporary HTTPS file download URL; sandbox paths and chat_upload references cannot be downloaded by the Mac. Reattach the PDF and use its host-provided file reference.")
         if port not in {None,443} or parsed.username or parsed.password or parsed.fragment:
             raise PrintError('invalid_download_url','Attachment URL contains an unsupported port, credentials or fragment. Use the original host-provided HTTPS file reference.')
-        if parsed.hostname not in {'files.oaiusercontent.com','files.openai.com'}:
+        if parsed.hostname not in ALLOWED_DOWNLOAD_HOSTS:
             hostname=parsed.hostname or '(missing)'
             if not re.fullmatch(r'[A-Za-z0-9.-]{1,253}',hostname): hostname='(invalid)'
-            raise PrintError('invalid_download_url',f"Attachment download hostname is not supported: {hostname}. Only files.oaiusercontent.com and files.openai.com are currently accepted. Report the hostname only, without its signed path or query, so support for the actual delivery host can be checked.")
+            raise PrintError('invalid_download_url',f"Attachment download hostname is not supported: {hostname}. The received host must match an explicitly supported attachment delivery hostname. Report the hostname only, without its signed path or query, so support for the actual delivery host can be checked.")
         path=None
         try:
             with tempfile.NamedTemporaryFile(dir=self.directory,suffix='.pdf',delete=False) as output:
