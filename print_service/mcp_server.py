@@ -59,17 +59,18 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
             return await call(service.submit_pdf, document_path, printer_id, request_id=request_id, write_action=True)
 
     else:
-        from pydantic import BaseModel, Field
+        from pydantic import BaseModel, Field, ConfigDict
         class PDFFile(BaseModel):
-            download_url: str
-            file_id: str
-            mime_type: str | None = None
-            file_name: str | None = None
+            model_config = ConfigDict(extra="forbid")
+            download_url: str = Field(max_length=8192)
+            file_id: str = Field(max_length=512)
+            mime_type: str = Field(default="", max_length=128)
+            file_name: str = Field(default="", max_length=512)
 
         @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
                      meta={"openai/fileParams": ["file"]})
         async def upload_pdf(file: PDFFile) -> CallToolResult:
-            """Copy an attached PDF to this Mac. Returns document_id; never prints."""
+            """Copy an attached PDF using the host-provided file reference. Never invent download_url/file_id or substitute sandbox:/mnt/data, chat_upload, or a browser-only link. If no downloadable reference is available, ask the user to reattach the PDF. Returns document_id; never prints."""
             try:
                 if read_only:
                     raise PrintError("read_only_mode", "Uploads are disabled in read-only mode.")

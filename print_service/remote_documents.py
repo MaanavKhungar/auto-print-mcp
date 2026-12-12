@@ -28,9 +28,16 @@ class RemoteDocuments:
             port=parsed.port
         except ValueError:
             raise PrintError('invalid_download_url','Invalid HTTPS attachment URL.') from None
-        if (parsed.scheme != 'https' or parsed.hostname not in {'files.oaiusercontent.com','files.openai.com'}
-                or port not in {None,443} or parsed.username or parsed.password or parsed.fragment):
-            raise PrintError('invalid_download_url','Only HTTPS ChatGPT attachment URLs are accepted.')
+        # Report the reason without including signed URL paths, queries or credentials.
+        if parsed.scheme != 'https':
+            scheme=parsed.scheme if re.fullmatch(r'[A-Za-z0-9+.-]{0,24}',parsed.scheme) else 'invalid'
+            raise PrintError('invalid_download_url', f"Received {scheme or 'a missing'} URL scheme. ChatGPT must supply a temporary HTTPS file download URL; sandbox paths and chat_upload references cannot be downloaded by the Mac. Reattach the PDF and use its host-provided file reference.")
+        if port not in {None,443} or parsed.username or parsed.password or parsed.fragment:
+            raise PrintError('invalid_download_url','Attachment URL contains an unsupported port, credentials or fragment. Use the original host-provided HTTPS file reference.')
+        if parsed.hostname not in {'files.oaiusercontent.com','files.openai.com'}:
+            hostname=parsed.hostname or '(missing)'
+            if not re.fullmatch(r'[A-Za-z0-9.-]{1,253}',hostname): hostname='(invalid)'
+            raise PrintError('invalid_download_url',f"Attachment download hostname is not supported: {hostname}. Only files.oaiusercontent.com and files.openai.com are currently accepted. Report the hostname only, without its signed path or query, so support for the actual delivery host can be checked.")
         path=None
         try:
             with tempfile.NamedTemporaryFile(dir=self.directory,suffix='.pdf',delete=False) as output:

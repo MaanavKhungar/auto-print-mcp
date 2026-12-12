@@ -140,3 +140,11 @@ Repository: https://github.com/MaanavKhungar/auto-print-mcp. Review `git status 
 After connecting your MCP client, ask it to call `test_connection`. Success confirms that this particular request reached the Mac through authentication and the polling relay. The response reports the service version and whether the worker is read-only; it does not access the printer.
 
 Then call `get_printer_status` (default queue) or supply `printer_id` from `list_printers`. This reads the OS queue state and explicitly reports `physical_connection_verified: false`. An idle queue does not establish USB connection, printer power or consumable levels. Both tools work in read-only mode and never reserve/submit print jobs. If the Mac cannot be reached, the relay returns its HTTP unavailable/timeout error; an unreachable tool cannot return a successful diagnostic. Restart the worker and refresh the client's tool list after updating.
+
+## Attachment URL troubleshooting
+
+`upload_pdf` requires the host-provided file object described at https://developers.openai.com/plugins/reference#file-apis. Its schema declares all four string properties; only `download_url` and `file_id` are required. Refresh the client's tool definitions after schema updates.
+
+`sandbox:/mnt/data/...` is internal to ChatGPT and cannot be fetched by the Mac. Never copy that path into `download_url` or invent a signed URL. If an artifact generated in the chat does not receive a downloadable file reference, download it and reattach the actual PDF through the attachment picker, then retry `upload_pdf`. Host/client file-reference support still needs to work; schema metadata cannot make a sandbox path externally reachable. This is separate from OAuth and the Cloud Run connection.
+
+Rejected URL errors distinguish unsupported schemes from unsupported hosts. They expose no signed path or query. Only the existing exact HTTPS file hosts are accepted; supporting a new delivery hostname requires checking the actual host first.

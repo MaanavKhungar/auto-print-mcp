@@ -80,6 +80,13 @@ class RemoteTests(unittest.TestCase):
             headers={'Authorization':'Bearer '+access,'Accept':'application/json, text/event-stream'}
             tools=client.post('/mcp',headers=headers,json={'jsonrpc':'2.0','id':1,'method':'tools/list','params':{}})
             self.assertEqual(tools.status_code,200,tools.text)
+            descriptors=tools.json()['result']['tools']
+            upload=next(t for t in descriptors if t['name']=='upload_pdf')
+            self.assertEqual(upload['_meta']['openai/fileParams'],['file'])
+            file_schema=upload['inputSchema']['$defs']['PDFFile']
+            self.assertEqual(set(file_schema['required']),{'download_url','file_id'})
+            for field in ['download_url','file_id','mime_type','file_name']:
+                self.assertEqual(file_schema['properties'][field]['type'],'string')
             names={t['name'] for t in tools.json()['result']['tools']}
             self.assertIn('upload_pdf',names)
             self.assertIn('print_document',names)
@@ -155,6 +162,17 @@ class RemoteTests(unittest.TestCase):
         self.assertIsNone(asyncio.run(restarted.load_access_token('expired')))
         asyncio.run(restarted.revoke_token(asyncio.run(restarted.load_access_token('access'))))
         self.assertIsNone(asyncio.run(restarted.load_access_token('access')))
+
+    def test_rejected_attachment_diagnostics_hide_signed_url(self):
+        documents=RemoteDocuments(self.service)
+        for url,detail in [('sandbox:/mnt/data/private.pdf','sandbox'),
+                           ('https://other.example/private.pdf?sig=do-not-expose','other.example')]:
+            with self.assertRaises(PrintError) as caught:
+                asyncio.run(documents.receive(url))
+            message=str(caught.exception)
+            self.assertIn(detail,message)
+            self.assertNotIn('private.pdf',message)
+            self.assertNotIn('do-not-expose',message)
 
     def test_pdf_delivery_validation_and_document_ids(self):
         pdf=self.root/'source.pdf'
