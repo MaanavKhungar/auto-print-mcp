@@ -1,4 +1,5 @@
 """Single-account OAuth: SDK validates redirect URIs, PKCE and client authentication."""
+from contextlib import closing
 import hashlib
 import hmac
 import html
@@ -23,7 +24,7 @@ class PrinterOAuth:
         self.resource = origin + '/mcp'
         self.password_hash = password_hash
         self.db_path = directory / 'oauth.sqlite3'
-        with self.db() as db:
+        with closing(self.db()) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS grants (key TEXT PRIMARY KEY, kind TEXT, payload TEXT, expires REAL)')
         self.db_path.chmod(0o600)
 
@@ -32,7 +33,7 @@ class PrinterOAuth:
 
     def put(self, value, kind, data, seconds, db=None):
         if db is None:
-            with self.db() as conn:
+            with closing(self.db()) as conn, conn:
                 self.put(value, kind, data, seconds, conn)
             return
         db.execute('INSERT OR REPLACE INTO grants VALUES (?,?,?,?)',
@@ -40,7 +41,7 @@ class PrinterOAuth:
 
     def read(self, value, kind, db=None):
         if db is None:
-            with self.db() as conn:
+            with closing(self.db()) as conn, conn:
                 return self.read(value, kind, conn)
         row = db.execute('SELECT payload,expires FROM grants WHERE key=? AND kind=?', (digest(value),kind)).fetchone()
         return json.loads(row[0]) if row and row[1] > time.time() else None
@@ -62,7 +63,7 @@ class PrinterOAuth:
             raise AuthorizeError('invalid_target', 'Use the advertised printer resource.')
         if params.scopes != ['printer'] or not re.fullmatch(r'[A-Za-z0-9_-]{43}', params.code_challenge):
             raise AuthorizeError('invalid_request', 'The printer scope and S256 PKCE are required.')
-        with self.db() as db:
+        with closing(self.db()) as db, db:
             db.execute('DELETE FROM grants WHERE expires <= ?', (time.time(),))
             if db.execute("SELECT COUNT(*) FROM grants WHERE kind='pending'").fetchone()[0] >= 1000:
                 raise AuthorizeError('temporarily_unavailable','Too many pending sign-ins. Try later.')
@@ -91,7 +92,7 @@ class PrinterOAuth:
             if request.headers.get('origin') != self.origin or not nonce or not hmac.compare_digest(nonce,form.get('csrf',[''])[0]) or self.read('csrf:'+nonce,'csrf') != {'request':pending}:
                 return Response('Invalid form. Reload.',403,headers=headers)
             # Globally shared persisted limit; spoofed proxy IP headers cannot bypass it.
-            with self.db() as db:
+            with closing(self.db()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 attempts = self.read('attempts','attempts',db) or {'count':0}
                 attempts['count'] += 1
@@ -103,7 +104,7 @@ class PrinterOAuth:
             if not hmac.compare_digest(actual,expected):
                 return Response('Incorrect password. Reload and try again.',403,headers=headers)
             code, family = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-            with self.db() as db:
+            with closing(self.db()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 if not self.read(pending,'pending',db):
                     return Response('Authorization already used.',400,headers=headers)
@@ -128,7 +129,7 @@ class PrinterOAuth:
             return response
         nonce=secrets.token_urlsafe(32)
         self.put('csrf:'+nonce,'csrf',{'request':pending},600)
-        response=HTMLResponse('<h1>Connect MCP Printer</h1><p>Allow this client to upload PDFs, print and cancel jobs on your Mac.</p><p>Client: '+html.escape(data['client_id'])+'</p><form method="post"><input type="hidden" name="csrf" value="'+nonce+'"><label>Printer password <input type="password" name="password" required autocomplete="current-password"></label><button>Sign in and allow connection</button></form>',headers=headers)
+        response=HTMLResponse('<h1>Connect MCP Printer</h1><p>Allow this client to upload PDFs, print and cancel jobs on this computer.</p><p>Client: '+html.escape(data['client_id'])+'</p><form method="post"><input type="hidden" name="csrf" value="'+nonce+'"><label>Printer password <input type="password" name="password" required autocomplete="current-password"></label><button>Sign in and allow connection</button></form>',headers=headers)
         response.set_cookie(cookie,nonce,max_age=600,secure=True,httponly=True,samesite='lax',path='/')
         return response
 
@@ -138,7 +139,7 @@ class PrinterOAuth:
         return AuthorizationCode(code=authorization_code,client_id=client.client_id,scopes=data['scopes'],expires_at=time.time()+120,code_challenge=data['code_challenge'],redirect_uri=data['redirect_uri'],redirect_uri_provided_explicitly=data['redirect_uri_provided_explicitly'],resource=self.resource)
 
     def exchange(self,value,kind,client,scopes=None):
-        with self.db() as db:
+        with closing(self.db()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             data=self.read(value,kind,db)
             if not self.valid(data,db) or data['client_id'] != client.client_id:
@@ -169,14 +170,14 @@ class PrinterOAuth:
     async def load_access_token(self,token):
         data=self.read(token,'access')
         if not self.valid(data): return None
-        with self.db() as db:
+        with closing(self.db()) as db, db:
             expiry=db.execute('SELECT expires FROM grants WHERE key=?',(digest(token),)).fetchone()[0]
         return AccessToken(token=token,client_id=data['client_id'],scopes=data['scopes'],expires_at=int(expiry),resource=self.resource)
 
     async def revoke_token(self,token):
         data=self.read(token.token,'access') or self.read(token.token,'refresh')
         if data:
-            with self.db() as db:
+            with closing(self.db()) as db, db:
                 db.execute('DELETE FROM grants WHERE key=?',(digest(data['family']),))
 
     async def revoke(self, request):

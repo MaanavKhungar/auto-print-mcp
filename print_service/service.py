@@ -44,10 +44,11 @@ class PrintService:
 
     def _validate_pdf(self, document_path):
         try:
-            path = Path(document_path).expanduser().resolve(strict=True)
+            path = Path(document_path).expanduser().resolve()
+            size = path.stat().st_size
             if not path.is_file():
                 raise PrintError("invalid_pdf", "Document must be a regular PDF file.")
-            if path.stat().st_size > self.max_pdf_bytes:
+            if size > self.max_pdf_bytes:
                 raise PrintError("document_too_large", f"PDF exceeds the {self.max_pdf_bytes}-byte limit.")
             with path.open("rb") as stream:
                 if not stream.read(1024).lstrip().startswith(b"%PDF-"):
@@ -73,7 +74,7 @@ class PrintService:
         path, pages = self._validate_pdf(document_path)
         printers = self.list_printers()
         if not printers:
-            raise PrintError("no_printers", "No macOS printer queues are configured.")
+            raise PrintError("no_printers", "No printer queues are configured.")
         if printer_id is None:
             selected = next((p for p in printers if p.is_default), None)
             if selected is None:
@@ -133,7 +134,7 @@ class PrintService:
                 state = "submission_unknown" if exc.code == "submission_unknown" else "failed"
                 return store.update(job.job_id, state=state, error_code=exc.code, error_message=exc.message)
             except Exception:
-                return store.update(job.job_id, state="submission_unknown", error_code="submission_unknown", error_message="Unexpected backend error; acceptance is uncertain. Do not resubmit with a new request ID without checking Print Center.")
+                return store.update(job.job_id, state="submission_unknown", error_code="submission_unknown", error_message="Unexpected backend error; acceptance is uncertain. Do not resubmit with a new request ID without checking the print queue.")
             try:
                 return store.update(job.job_id, state="submitted", native_job_id=submitted.native_job_id)
             except sqlite3.Error as exc:
@@ -164,6 +165,6 @@ class PrintService:
         if job.state in {"finished", "failed", "cancellation_requested"}:
             return job
         if not job.native_job_id:
-            raise PrintError("job_not_cancellable", "There is no known CUPS ID for this job. Check Print Center.")
+            raise PrintError("job_not_cancellable", "There is no known Spooler ID for this job. Check the print queue.")
         self.adapter.cancel_job(job.native_job_id)
-        return store.update(job_id, state="cancellation_requested", status_detail="CUPS accepted cancellation. Pages already printed cannot be recalled.")
+        return store.update(job_id, state="cancellation_requested", status_detail="Spooler accepted cancellation. Pages already printed cannot be recalled.")

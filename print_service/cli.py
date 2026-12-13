@@ -17,7 +17,7 @@ def main(argv=None, *, service=None):
     printing.add_argument("--dry-run", action="store_true")
     jobs = commands.add_parser("jobs", help="List service-owned jobs.")
     jobs.add_argument("--limit", type=int, default=20)
-    status = commands.add_parser("status", help="Read a service job and refresh CUPS status.")
+    status = commands.add_parser("status", help="Read a service job and refresh queue status.")
     status.add_argument("job_id")
     status.add_argument("--no-refresh", action="store_true")
     cancel = commands.add_parser("cancel", help="Attempt cancellation of a service-owned job.")
@@ -47,7 +47,7 @@ def main(argv=None, *, service=None):
             else:
                 job = service.cancel_job(args.job_id)
             data = job.to_dict()
-            text = f"Job: {job.job_id}\nState: {job.state}\nRequest ID: {job.request_id}\nCUPS ID: {job.native_job_id or 'not known'}"
+            text = f"Job: {job.job_id}\nState: {job.state}\nRequest ID: {job.request_id}\nspooler ID: {job.native_job_id or 'not known'}"
             if job.replayed:
                 text += "\nExisting request returned; nothing resubmitted."
             if job.error_message:

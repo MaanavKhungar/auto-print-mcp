@@ -104,17 +104,23 @@ class PollingWorker:
 
 
 def lock_worker(directory):
-    import fcntl
     file=(directory/'worker.lock').open('a')
-    try: fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    except BlockingIOError:
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            file.seek(0)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError:
         file.close()
         raise RuntimeError('A worker already owns this data directory.') from None
     return file
 
 
 def main():
-    parser=argparse.ArgumentParser(description='Mac polling worker; no inbound network port required')
+    parser=argparse.ArgumentParser(description='Printer polling worker; no inbound network port required')
     parser.add_argument('--data-dir',default=str(default_data_dir()))
     sub=parser.add_subparsers(dest='action',required=True)
     sub.add_parser('init-token',help='Generate a private local worker token file (never prints it)')
@@ -136,7 +142,9 @@ def main():
     worker=PollingWorker(args.public_url,token,app)
     async def serve():
         loop=asyncio.get_running_loop()
-        for sig in (signal.SIGINT,signal.SIGTERM): loop.add_signal_handler(sig,worker.stop.set)
+        if os.name != 'nt':
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                loop.add_signal_handler(sig,worker.stop.set)
         await worker.run()
     try: asyncio.run(serve())
     finally: lock.close()

@@ -31,7 +31,7 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
 
     @server.tool(annotations=read)
     async def test_connection() -> CallToolResult:
-        """Verify this call reached the Mac MCP service. Never prints or accesses the printer. Success through a remote connection also verifies that request's relay and authentication path."""
+        """Verify this call reached the local MCP service. Never prints or accesses the printer. Success through a remote connection also verifies that request's relay and authentication path."""
         payload={"connected": True, "service": "MCP Printer", "version": version("mcp-printer-service"),
                  "checked_at": datetime.now(timezone.utc).isoformat(), "read_only": read_only,
                  "printing_enabled": not read_only, "printer_checked": False}
@@ -55,7 +55,7 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
 
         @server.tool(annotations=write)
         async def print_pdf(document_path: str, request_id: str, printer_id: str | None = None) -> CallToolResult:
-            """Physically print one copy. REQUIRED request_id must be reused on retries; new IDs print again. Returns a persistent application job ID and CUPS ID if known. In-progress or uncertain jobs are never resubmitted automatically."""
+            """Physically print one copy. REQUIRED request_id must be reused on retries; new IDs print again. Returns a persistent application job ID and spooler ID if known. In-progress or uncertain jobs are never resubmitted automatically."""
             return await call(service.submit_pdf, document_path, printer_id, request_id=request_id, write_action=True)
 
     else:
@@ -97,7 +97,7 @@ def create_server(service, *, read_only=False, remote_documents=None, **server_o
 
     @server.tool(annotations=read)
     async def get_print_job(job_id: str, refresh: bool = True) -> CallToolResult:
-        """Read a service job, optionally refreshing CUPS status. Finished does not prove physical printing."""
+        """Read a service job, optionally refreshing queue status. Finished does not prove physical printing."""
         return await call(service.get_job, job_id, refresh=refresh)
 
     @server.tool(annotations=write)

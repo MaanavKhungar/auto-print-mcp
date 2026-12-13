@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mcp-printer-service"
 version = "0.3.0"
-description = "A shared Python PDF print service with a macOS adapter"
+description = "A shared Python PDF print service with macOS and Windows adapters"
 requires-python = ">=3.10"
 dependencies = ["pypdf>=5,<7", "mcp>=1.30,<2", "httpx>=0.28,<1", "uvicorn>=0.35,<1"]
+
+[project.optional-dependencies]
+windows = ["pywin32==312", "pypdfium2==5.15.2", "Pillow==13.0.0"]
 
 [project.scripts]
 printer = "print_service.cli:main"

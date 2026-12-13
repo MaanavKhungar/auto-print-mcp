@@ -6,6 +6,9 @@ from .storage import JobStore
 
 
 def create_service(data_dir=None):
+    if sys.platform == "win32":
+        from .adapters.windows import WindowsPrinterAdapter
+        return PrintService(WindowsPrinterAdapter(), store=JobStore(data_dir))
     if sys.platform != "darwin":
-        raise PrintError("unsupported_platform", "Only the macOS adapter is implemented so far.")
+        raise PrintError("unsupported_platform", "Requires Windows or macOS.")
     return PrintService(MacOSPrinterAdapter(), store=JobStore(data_dir))

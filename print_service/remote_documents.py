@@ -10,6 +10,7 @@ from .errors import PrintError
 
 ALLOWED_DOWNLOAD_HOSTS = frozenset({
     'files.oaiusercontent.com',
+    'sdmntprindiasocentral.oaiusercontent.com',
     'files.openai.com',
     'oaisdmntprindiasocentral.blob.core.windows.net',
 })
@@ -38,7 +39,7 @@ class RemoteDocuments:
         # Report the reason without including signed URL paths, queries or credentials.
         if parsed.scheme != 'https':
             scheme=parsed.scheme if re.fullmatch(r'[A-Za-z0-9+.-]{0,24}',parsed.scheme) else 'invalid'
-            raise PrintError('invalid_download_url', f"Received {scheme or 'a missing'} URL scheme. ChatGPT must supply a temporary HTTPS file download URL; sandbox paths and chat_upload references cannot be downloaded by the Mac. Reattach the PDF and use its host-provided file reference.")
+            raise PrintError('invalid_download_url', f"Received {scheme or 'a missing'} URL scheme. ChatGPT must supply a temporary HTTPS file download URL; sandbox paths and chat_upload references cannot be downloaded by the worker. Reattach the PDF and use its host-provided file reference.")
         if port not in {None,443} or parsed.username or parsed.password or parsed.fragment:
             raise PrintError('invalid_download_url','Attachment URL contains an unsupported port, credentials or fragment. Use the original host-provided HTTPS file reference.')
         if parsed.hostname not in ALLOWED_DOWNLOAD_HOSTS:

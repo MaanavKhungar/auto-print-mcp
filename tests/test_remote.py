@@ -174,13 +174,18 @@ class RemoteTests(unittest.TestCase):
             self.assertNotIn('private.pdf',message)
             self.assertNotIn('do-not-expose',message)
 
-    def test_observed_azure_delivery_host_and_exact_host_boundary(self):
+    def test_observed_delivery_hosts_and_exact_host_boundary(self):
+        for host in ('oaisdmntprindiasocentral.blob.core.windows.net',
+                     'sdmntprindiasocentral.oaiusercontent.com'):
+            with self.subTest(host=host):
+                self.check_delivery_host(host)
+
+    def check_delivery_host(self, host):
         pdf=self.root/'azure-source.pdf'
         writer=PdfWriter();writer.add_blank_page(width=100,height=100);writer.write(pdf)
         documents=RemoteDocuments(self.service)
         real_client=httpx.AsyncClient
         seen=[]
-        host='oaisdmntprindiasocentral.blob.core.windows.net'
         def download(request):
             seen.append(request.url.host)
             return httpx.Response(200,content=pdf.read_bytes())
@@ -192,6 +197,7 @@ class RemoteTests(unittest.TestCase):
         self.assertNotIn('sig',json.dumps(result))
         for url in ['https://oaismntprindiasocentral.blob.core.windows.net/x',
                     'https://other.blob.core.windows.net/x',
+                    'https://other.oaiusercontent.com/x',
                     'https://'+host+'.evil.example/x',
                     'http://'+host+'/x',
                     'https://user@'+host+'/x',
