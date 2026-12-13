@@ -19,6 +19,7 @@ from .mcp_server import create_server
 from .remote_auth import PrinterOAuth
 from .remote_documents import RemoteDocuments
 from .storage import default_data_dir
+from .web_ui import ui_routes
 
 
 class RequestLimit:
@@ -81,6 +82,7 @@ def create_app(directory=None,origin=None,*,service=None,read_only=False):
     app.routes[:]=[r for r in app.routes if getattr(r,'path','') not in {'/.well-known/oauth-authorization-server','/revoke'}]
     app.routes.insert(0,Route('/.well-known/oauth-authorization-server',discovery))
     app.routes.extend(oauth.routes())
+    app.routes.extend(ui_routes(origin))
     return RequestLimit(app)
 
 

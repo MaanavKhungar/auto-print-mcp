@@ -12,6 +12,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from .remote_server import RequestLimit, check_origin
+from .web_ui import ui_routes
 
 REQUEST_HEADERS = {'authorization','cookie','content-type','accept','origin','mcp-protocol-version','mcp-session-id','last-event-id'}
 RESPONSE_HEADERS = {'content-type','location','set-cookie','www-authenticate','cache-control','pragma','content-security-policy','referrer-policy','x-content-type-options','allow','retry-after','mcp-session-id','access-control-allow-origin','access-control-allow-methods','access-control-allow-headers'}
@@ -111,7 +112,7 @@ def create_relay(worker_token, public_url, *, mailbox=None):
         return response
 
     async def health(request): return JSONResponse({'status':'ok'})
-    app=Starlette(routes=[Route('/healthz',health),Route('/worker/poll',poll,methods=['POST']),
+    app=Starlette(routes=[*ui_routes(origin),Route('/healthz',health),Route('/worker/poll',poll,methods=['POST']),
         Route('/worker/results',results,methods=['POST']),Route('/{path:path}',public,methods=['GET','POST','OPTIONS','DELETE'])])
     return RequestLimit(app)
 

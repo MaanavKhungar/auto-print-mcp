@@ -1,0 +1,15 @@
+<section class="card auth-card" aria-labelledby="login-title">
+  <span class="eyebrow">AUTHORIZE CONNECTION</span>
+  <h1 id="login-title">Connect to<br>MCP Printer.</h1>
+  <p class="lead">Sign in to let your AI client use this printer.</p>
+  <div class="client-summary"><span>Requested by</span><strong>{{CLIENT_ID}}</strong></div>
+  <div class="permissions"><h2>This connection can</h2><ul><li>Upload PDF documents</li><li>Print documents and cancel jobs</li><li>View printer and job status</li></ul></div>
+  {{ERROR}}
+  <form method="post" id="login-form">
+    <input type="hidden" name="csrf" value="{{CSRF}}">
+    <label for="printer-password">Printer password</label>
+    <div class="password-field"><input id="printer-password" type="password" name="password" required autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="512" {{ERROR_ATTRS}}><button type="button" id="password-toggle" aria-controls="printer-password" aria-label="Show password" aria-pressed="false">Show</button></div>
+    <button class="primary-button" id="sign-in" type="submit">Sign in and connect <span aria-hidden="true">→</span></button>
+  </form>
+  <p class="privacy-note">Use the password provided by the person managing this printer. No Google or ChatGPT password is needed here.</p>
+</section>

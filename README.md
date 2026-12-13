@@ -1,6 +1,6 @@
 # MCP Printer
 
-The implemented remote deployment option is **Cloud Run + a Mac polling worker**, with OAuth, SQLite and PDFs staying on the Mac. Start with [CLOUD_RUN_SETUP.md](CLOUD_RUN_SETUP.md). The direct Cloudflare setup remains an alternative.
+The implemented remote deployment option is **Cloud Run + a Mac polling worker**, with OAuth, SQLite and PDFs staying on the Mac. Start with [CLOUD_RUN_SETUP.md](CLOUD_RUN_SETUP.md). The direct Cloudflare setup remains an alternative. The relay’s `/setup` page provides the MCP URL, client ID and OAuth callback registration instructions.
 
 
 Local Python PDF printing through an existing macOS queue, with a stdio MCP server, CLI, SQLite job tracking, and persistent request deduplication.

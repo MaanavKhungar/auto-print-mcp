@@ -1,0 +1,8 @@
+<div class="intro"><span class="eyebrow">CONNECTION SETUP</span><h1>Connect your AI chat.</h1><p>Use these details to connect to MCP Printer with OAuth.</p></div>
+<section class="card setup-card" aria-label="MCP connection details">
+  <ol class="setup-steps">
+    <li><div><h2>MCP server URL</h2><p>Paste this into your client’s MCP server URL field.</p><label class="sr-only" for="mcp-url">MCP server URL</label><div class="copy-field"><input id="mcp-url" readonly value="{{MCP_URL}}" spellcheck="false"><button type="button" data-copy="mcp-url" aria-label="Copy MCP server URL">Copy</button></div></div></li>
+    <li><div><h2>OAuth client ID</h2><p>Choose OAuth authentication and enter this client ID.</p><label class="sr-only" for="client-id">OAuth client ID</label><div class="copy-field"><input id="client-id" readonly value="{{CLIENT_ID}}" spellcheck="false"><button type="button" data-copy="client-id" aria-label="Copy OAuth client ID">Copy</button></div><p class="field-note">Client secret: <strong>leave blank.</strong></p></div></li>
+    <li><div><h2>Register your callback URI</h2><p>Open your client’s advanced OAuth settings and copy its exact callback (redirect) URI. Send it to the person managing this printer so they can register it.</p><div class="callout">Once registered, return to your AI client, connect again and sign in with your printer password.</div></div></li>
+  </ol>
+</section>

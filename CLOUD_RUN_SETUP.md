@@ -150,3 +150,11 @@ Then call `get_printer_status` (default queue) or supply `printer_id` from `list
 Rejected URL errors distinguish unsupported schemes from unsupported hosts. They expose no signed path or query. Only the existing exact HTTPS file hosts are accepted; supporting a new delivery hostname requires checking the actual host first.
 
 The observed ChatGPT delivery host `oaisdmntprindiasocentral.blob.core.windows.net` is supported as an exact hostname alongside `files.oaiusercontent.com` and `files.openai.com`. Other Azure Blob accounts are not implicitly trusted. HTTPS, port, credential, redirect, download-size and PDF-content checks remain in effect. This validation runs on the Mac; restart its worker after changes.
+
+## Setup and authorization pages
+
+The relay serves a public `/setup` page directly, even when the printer worker is offline. It contains only the configured MCP URL, OAuth client ID and callback registration instructions. There is no public registration form or worker/printer setup guide. The URL is derived from `MCP_PRINTER_PUBLIC_URL`; the displayed client ID defaults to `printer-chatgpt` and can be overridden with `MCP_PRINTER_CLIENT_ID`. Changing the displayed ID does not register it: the corresponding client and exact callbacks must still exist in the local OAuth database.
+
+The OAuth sign-in, invalid-password, expired-connection and callback-handoff pages share the same responsive light/dark/system design. Passwords are never echoed on retry. The login form retains Origin/CSRF checks, secure cookies and the existing rate limit. The success page retains nonce-authorized callback navigation to avoid redirect-chain CSP failures. Static UI assets are public at `/ui/styles.css` and `/ui/app.js`, and contain no credentials.
+
+Deploy the updated relay to publish `/setup` and the assets. Update the Windows/macOS checkout to the same version and restart the printer worker to use the new OAuth pages. Existing local OAuth data and printer settings require no migration. UI changes are based on `feature/windows-support`; they preserve its Windows adapter and database-handle fixes. Browser checks use temporary fake credentials and never print.

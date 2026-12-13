@@ -2,16 +2,16 @@
 from contextlib import closing
 import hashlib
 import hmac
-import html
 import json
 import secrets
 import sqlite3
 import time
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from mcp.server.auth.provider import AccessToken, AuthorizationCode, RefreshToken, AuthorizeError, TokenError
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import Response
 from starlette.routing import Route
+from .web_ui import login_page, message_page
 
 
 def digest(value):
@@ -74,23 +74,22 @@ class PrinterOAuth:
     async def login(self, request):
         pending = request.query_params.get('request','')
         data = self.read(pending,'pending')
-        headers = {'Cache-Control':'no-store', 'Referrer-Policy':'strict-origin',
-                   'X-Content-Type-Options':'nosniff',
-                   'Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
         if not data:
-            return Response('Authorization expired. Reconnect.',400,headers=headers)
+            return message_page('Connection expired', 'Return to your AI client and start a new connection. This sign-in link has expired or was already used.')
+        error=''
+        status=200
         cookie = '__Host-printer-oauth'
         if request.method == 'POST':
             body = bytearray()
             async for chunk in request.stream():
                 body.extend(chunk)
                 if len(body)>4096:
-                    return Response('Form too large',413,headers=headers)
+                    return message_page('Unable to sign in', 'The sign-in request was too large. Return to your client and connect again.',status=413)
             from urllib.parse import parse_qs
             form = parse_qs(body.decode('utf-8', errors='replace'))
             nonce = request.cookies.get(cookie,'')
-            if request.headers.get('origin') != self.origin or not nonce or not hmac.compare_digest(nonce,form.get('csrf',[''])[0]) or self.read('csrf:'+nonce,'csrf') != {'request':pending}:
-                return Response('Invalid form. Reload.',403,headers=headers)
+            if request.headers.get('origin') != self.origin or not nonce or not hmac.compare_digest(nonce.encode(),form.get('csrf',[''])[0].encode()) or self.read('csrf:'+nonce,'csrf') != {'request':pending}:
+                return message_page('Please reconnect', 'This sign-in page is no longer valid. Return to your AI client and start a new connection.',status=403)
             # Globally shared persisted limit; spoofed proxy IP headers cannot bypass it.
             with closing(self.db()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
@@ -98,38 +97,31 @@ class PrinterOAuth:
                 attempts['count'] += 1
                 self.put('attempts','attempts',attempts,60,db)
             if attempts['count'] > 10:
-                return Response('Try again after one minute.',429,headers=headers)
+                return message_page('Try again shortly', 'Too many sign-in attempts. Wait one minute, then return to your AI client and connect again.',status=429)
             salt, expected = self.password_hash.split(':')
             actual = hashlib.scrypt(form.get('password',[''])[0].encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
             if not hmac.compare_digest(actual,expected):
-                return Response('Incorrect password. Reload and try again.',403,headers=headers)
-            code, family = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-            with closing(self.db()) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                if not self.read(pending,'pending',db):
-                    return Response('Authorization already used.',400,headers=headers)
-                db.execute('DELETE FROM grants WHERE key IN (?,?)',(digest(pending),digest('csrf:'+nonce)))
-                self.put(family,'family',{},30*86400,db)
-                self.put(code,'code',{**data,'family':family,'credential':self.password_hash},120,db)
-            target=data['redirect_uri']
-            target += ('&' if '?' in target else '?') + urlencode({'code':code, **({'state':data['state']} if data.get('state') is not None else {})})
-            # Finish the same-origin POST before navigating. Browsers may enforce
-            # the original form-action policy over the entire HTTP redirect chain.
-            # A new document's nonce-authorized navigation avoids that chain.
-            navigation_nonce=secrets.token_urlsafe(24)
-            headers['Referrer-Policy']='no-referrer'
-            headers['Content-Security-Policy']=("default-src 'none'; script-src 'nonce-" + navigation_nonce
-                + "'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
-            callback_json=json.dumps(target).replace('<','\\u003c')
-            response=HTMLResponse('<!doctype html><html><head><meta charset="utf-8"><title>Connecting MCP Printer</title></head>'
-                '<body><h1>Signed in</h1><p>Connecting your MCP client…</p><p><a rel="noreferrer" href="'
-                + html.escape(target,quote=True) + '">Continue to your client</a></p><script nonce="'
-                + navigation_nonce + '">window.location.replace(' + callback_json + ');</script></body></html>',headers=headers)
-            response.delete_cookie(cookie,secure=True,httponly=True,samesite='lax')
-            return response
+                error='Incorrect printer password. Check it and try again.'
+                status=403
+            else:
+                code, family = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+                with closing(self.db()) as db, db:
+                    db.execute('BEGIN IMMEDIATE')
+                    if not self.read(pending,'pending',db):
+                        return message_page('Connection expired', 'This sign-in link was already used. Return to your AI client and start a new connection.')
+                    db.execute('DELETE FROM grants WHERE key IN (?,?)',(digest(pending),digest('csrf:'+nonce)))
+                    self.put(family,'family',{},30*86400,db)
+                    self.put(code,'code',{**data,'family':family,'credential':self.password_hash},120,db)
+                target=data['redirect_uri']
+                target += ('&' if '?' in target else '?') + urlencode({'code':code, **({'state':data['state']} if data.get('state') is not None else {})})
+                # Complete the POST before navigating: form-action may block HTTP redirect chains.
+                response=message_page('You’re signed in', 'Returning to your AI client. If nothing happens, use the button below.',
+                                      status=200,target=target,nonce=secrets.token_urlsafe(24))
+                response.delete_cookie(cookie,secure=True,httponly=True,samesite='lax')
+                return response
         nonce=secrets.token_urlsafe(32)
         self.put('csrf:'+nonce,'csrf',{'request':pending},600)
-        response=HTMLResponse('<h1>Connect MCP Printer</h1><p>Allow this client to upload PDFs, print and cancel jobs on this computer.</p><p>Client: '+html.escape(data['client_id'])+'</p><form method="post"><input type="hidden" name="csrf" value="'+nonce+'"><label>Printer password <input type="password" name="password" required autocomplete="current-password"></label><button>Sign in and allow connection</button></form>',headers=headers)
+        response=login_page(data['client_id'],nonce,error=error,status=status)
         response.set_cookie(cookie,nonce,max_age=600,secure=True,httponly=True,samesite='lax',path='/')
         return response
 

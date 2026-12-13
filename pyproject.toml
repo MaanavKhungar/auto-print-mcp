@@ -21,3 +21,6 @@ printer-worker = "print_service.mac_worker:main"
 
 [tool.setuptools.packages.find]
 include = ["print_service*"]
+
+[tool.setuptools.package-data]
+print_service = ["web/*.html", "web/*.css", "web/*.js"]
